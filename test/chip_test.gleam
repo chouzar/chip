@@ -9,6 +9,16 @@ import gleeunit/should
 
 //*---------------- from tests -------------------*//
 
+pub fn named_registry_is_retrievable_after_another_named_registry_stops_test() {
+  let assert Ok(sessions) = chip.start(chip.Named("sessions"))
+  let assert Ok(_lobbies) = chip.start(chip.Named("lobbies"))
+
+  chip.stop(sessions)
+  process.sleep(50)
+
+  let assert Ok(_) = chip.from("lobbies")
+}
+
 pub fn can_retrieve_a_named_registry_test() {
   let _ = chip.start(chip.Named("game-sessions"))
   let assert Ok(_) = chip.from("game-sessions")

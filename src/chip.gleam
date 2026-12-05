@@ -8,12 +8,9 @@ import gleam/erlang/atom
 import gleam/erlang/process.{type Pid, type Subject}
 import gleam/function
 import gleam/otp/actor
-import gleam/result.{try}
-import lamb.{Bag, Private, Protected, Public, Set}
+import lamb.{Bag, Private, Protected, Set}
 import lamb/query as q
 import lamb/query/term as t
-
-const registry_store = "chip_registries"
 
 const monitor_store = "chip_monitors"
 
@@ -82,19 +79,7 @@ pub fn start(named: Named) -> Result(Registry(msg, group), actor.StartError) {
 /// }
 /// ```
 pub fn from(name: String) -> Result(Registry(msg, group), Nil) {
-  use table <- try(lamb.from_name(registry_store))
-
-  case lamb.lookup(table, name) {
-    [] -> Error(Nil)
-    [registry] -> Ok(registry)
-    [_, ..] ->
-      panic as {
-        "Unexpected error trying to retrieve registry "
-        <> name
-        <> " from ETS table: "
-        <> registry_store
-      }
-  }
+  ffi_get_named_registry(name)
 }
 
 /// Registers a subject under a group.
@@ -190,10 +175,8 @@ fn init(
 ) -> actor.InitResult(State(msg, group), Message(msg, group)) {
   let self = process.new_subject()
 
-  let table = initialize_named_registries_store()
-
   case named {
-    Named(name) -> lamb.insert(table, name, self)
+    Named(name) -> ffi_put_named_registry(name, self)
     Unnamed -> Nil
   }
 
@@ -261,20 +244,15 @@ fn loop(
   }
 }
 
-fn initialize_named_registries_store() -> lamb.Table(
-  String,
-  Registry(msg, group),
-) {
-  case lamb.from_name(registry_store) {
-    Ok(table) -> table
-    Error(Nil) ->
-      case lamb.create(registry_store, Public, Set, True) {
-        Ok(table) -> table
-        Error(_error) ->
-          panic as { "Unexpected error trying to initialize chip's ETS store" }
-      }
-  }
-}
+// Named registries are kept in `persistent_term` rather than in an ETS table
+// because an ETS table is owned by (and deleted together with) the registry
+// process that created it, which would make every other named registry
+// unreachable once that first registry stops or crashes.
+@external(erlang, "chip_erlang_ffi", "put_named_registry")
+fn ffi_put_named_registry(name: String, registry: Registry(msg, group)) -> Nil
+
+@external(erlang, "chip_erlang_ffi", "get_named_registry")
+fn ffi_get_named_registry(name: String) -> Result(Registry(msg, group), Nil)
 
 fn initialize_monitors_store() -> lamb.Table(Pid, Nil) {
   case lamb.create(monitor_store, Private, Set, False) {
