@@ -1,3 +1,5 @@
+⚠️ I'm figuring out a new home and contribution guidelines for chip. In the meantime, this repo is currently archived and read-only for illustrative purposes.
+
 # Chip - A subject registry for Gleam
 
 [![Package Version](https://img.shields.io/hexpm/v/chip)](https://hex.pm/packages/chip)
